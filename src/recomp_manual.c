@@ -662,7 +662,7 @@ static const int s_scale_pct[] = { 100, 150, 200, 250 };
 static const int s_aniso_lvl[] = { 1, 2, 4, 8, 16 };
 
 static int s_refl = 1;                  /* 0 off, 1 on */
-static int s_scale_idx = 1;             /* into s_scale_pct: 1.5x */
+static int s_scale_idx = 1;             /* into s_scale_pct: 1.5x (720p handheld) */
 static int s_scale_saved;               /* nfsu1x_options.txt had scale= */
 static int s_fxaa = 1;                  /* 0 off, 1 on */
 static int s_aniso_idx = 4;             /* into s_aniso_lvl: 16x */

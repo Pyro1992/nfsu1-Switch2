@@ -126,9 +126,9 @@ endif()
 # sdmc:/switch/nfsu1x/game/ (never an ISO); logs and nfsu1x_env.txt live in
 # sdmc:/switch/nfsu1x/.
 if(NINTENDO_SWITCH)
-    set(NFSU2_SWITCH_APP_NAME "NFS Underground (Xbox recomp)" CACHE STRING
+    set(NFSU2_SWITCH_APP_NAME "NFS Underground" CACHE STRING
         "Title shown in the homebrew menu")
-    set(NFSU2_SWITCH_AUTHOR "nfsu2-xbox" CACHE STRING "Author shown in the homebrew menu")
+    set(NFSU2_SWITCH_AUTHOR "Pyro1992" CACHE STRING "Author shown in the homebrew menu")
     # The release lives here, not in the cache: a cached default stays at
     # whatever the build directory was first configured with.
     # -DNFSU2_SWITCH_VERSION_OVERRIDE=x sets another one.

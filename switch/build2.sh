@@ -88,6 +88,16 @@ ninja -C "$BUILD" -j"$JOBS"
 
 DEST="$SD/switch/nfsu1x"
 mkdir -p "$DEST/game"
+if [ ! -f "$DEST/nfsu1x_env.txt" ]; then
+    cat <<'EOF' > "$DEST/nfsu1x_env.txt"
+RECOMP_VBLANK_VSYNC=0
+RECOMP_HORPLUS=1
+RECOMP_HUD_WIDE=1
+RECOMP_GIL_EAGER=1
+RECOMP_GL_SCALE=2.25
+RECOMP_GL_SCALE_X=3
+EOF
+fi
 cp "$BUILD/nfsu2_recomp.nro" "$DEST/$NRO_NAME"
 # The disc image is 2.6 GB: copy only what changed.
 rsync -a --size-only "$GAME/" "$DEST/game/" --exclude '*_analysis.json'

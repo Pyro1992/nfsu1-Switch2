@@ -21,15 +21,15 @@ static float g_xa2_volume = 0.5f;
 
 void apu_output_safety(const int16_t *in, int16_t *out, int n)
 {
-    const float ceiling = 16384.0f;
+    const float ceiling = 32767.0f;
     int i;
     for (i = 0; i < n; i++)
-        out[i] = (int16_t)(ceiling * tanhf((float)in[i] * g_xa2_volume / ceiling));
+        out[i] = (int16_t)(ceiling * tanhf(((float)in[i] * 2.0f * g_xa2_volume) / ceiling));
 }
 
 void xa2_set_master_volume(float v)
 {
-    g_xa2_volume = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+    g_xa2_volume = v < 0.0f ? 0.0f : v > 2.5f ? 2.5f : v;
 }
 
 /* The XAudio2 backend is Windows-only; on other hosts the same xa2_* calls
