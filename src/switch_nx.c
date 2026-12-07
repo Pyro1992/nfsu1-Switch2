@@ -1264,9 +1264,9 @@ void switch_boot(void)
                         : "applet mode: launch via a game title (hold R) for full memory",
                (unsigned long)(total >> 20), (unsigned long)(used >> 20));
     }
-    clk_apply();
-    switch_saltynx_start();
-    loader_start();
+    // clk_apply();  /* Switch 2: aus */
+    // switch_saltynx_start();  /* Switch 2: aus */
+    // loader_start();  /* Switch 2: aus */
     prof_start();
     vsync_start();
 }
