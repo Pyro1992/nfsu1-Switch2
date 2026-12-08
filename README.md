@@ -147,5 +147,10 @@ On Linux these are ordinary environment variables. On Switch 2 they go in sdmc:/
 | 🐧 Linux | Movies, title, menus, Quick Race at 30 fps with HUD, AI and audio |
 | 🎮 Switch 2 hardware | It runs and the game starts—only Quick Race tested so far. Tested handheld and docked with controller.
 
+## Credits
+- Special thanks to **ouncebrew** for the [ounce-devkit](https://github.com/ouncebrew/ounce-devkit), which was used to port and build this project for Nintendo Switch 2.
+- Original recompilation & base port by **antoxa2584x** ([nfsu1-sw](https://github.com/antoxa2584x/nfsu1-sw)).
+- Multi-language / patch support by **[soaresden](https://github.com/soaresden)** ([PR #8](https://github.com/antoxa2584x/nfsu1-sw/pull/8)).
+
 Still open: the main-menu car's rear window shows through its side windows; cube maps on OpenGL; Career mode untested; further Switch 2 performance/visual tweaks pending.
 
