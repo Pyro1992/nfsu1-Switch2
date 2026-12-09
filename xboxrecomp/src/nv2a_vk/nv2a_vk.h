@@ -5,4 +5,6 @@
 /* Register the Vulkan back end with the executor (nv2a_backend.h). */
 void nv2a_vk_install(void);
 
+extern volatile int nv2a_vk_fps_overlay;
+
 #endif

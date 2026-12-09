@@ -77,6 +77,9 @@ static int s_trace;
 static int s_vtrace;
 #define VT(...) do { if (s_vtrace > 0) { fprintf(stderr, "  [VKT] " __VA_ARGS__); fflush(stderr); } } while (0)
 static uint32_t s_frame;
+#include "fps_overlay.h"
+volatile int nv2a_vk_fps_overlay = -1;
+static FpsCounter s_fps;
 /* RECOMP_TEX_CHANGES=1: log every cached texture whose guest bytes changed
  * (re-uploaded). Finds textures a title frees while still drawing them. */
 static int s_tex_changes = -1;
@@ -4086,6 +4089,57 @@ static void dump_fxaa(VkSurf *s, const char *path)
  * elsewhere: the call is skipped. */
 extern void nv2a_host_frame_presented(uint32_t width, uint32_t height) __attribute__((weak));
 
+static int fps_overlay_prepare(VkDeviceSize *offset)
+{
+    static int environment = -1, last_valid = -1;
+    static uint32_t last_tenths, pixels[FPS_OVERLAY_W * FPS_OVERLAY_H];
+    if (environment < 0) {
+        const char *e = getenv("NFSU1_FPS_OVERLAY");
+        environment = e && !strcmp(e, "1");
+    }
+    int enabled = nv2a_vk_fps_overlay < 0 ? environment : nv2a_vk_fps_overlay;
+    if (!enabled || s_headless || s_sc_extent.width < FPS_OVERLAY_W + 12
+        || s_sc_extent.height < FPS_OVERLAY_H + 12
+        || (s_sc_format != VK_FORMAT_R8G8B8A8_UNORM && s_sc_format != VK_FORMAT_B8G8R8A8_UNORM))
+        return 0;
+    if (last_valid != s_fps.valid || last_tenths != s_fps.tenths) {
+        fps_overlay_pixels(pixels, s_fps.tenths, s_fps.valid);
+        last_valid = s_fps.valid; last_tenths = s_fps.tenths;
+    }
+    void *mapped;
+    *offset = ring_alloc(sizeof pixels, 16, &mapped);
+    if (!mapped) return 0;
+    memcpy(mapped, pixels, sizeof pixels);
+    return 1;
+}
+
+static void fps_overlay_draw(VkImage dst, VkDeviceSize offset)
+{
+    VkImageMemoryBarrier b = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
+    VkBufferImageCopy copy = {0};
+    b.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    b.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.image = dst;
+    b.subresourceRange = (VkImageSubresourceRange){VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCmdPipelineBarrier(s_cb, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &b);
+    copy.bufferOffset = offset;
+    copy.imageSubresource = (VkImageSubresourceLayers){VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageOffset = (VkOffset3D){8, 8, 0};
+    copy.imageExtent = (VkExtent3D){FPS_OVERLAY_W, FPS_OVERLAY_H, 1};
+    vkCmdCopyBufferToImage(s_cb, s_f->ring, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    
+    b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    b.dstAccessMask = 0;
+    b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    b.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    vkCmdPipelineBarrier(s_cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                        0, 0, NULL, 0, NULL, 1, &b);
+}
+
 static void vk_flip(void)
 {
     static int dump_every = -1;
@@ -4093,6 +4147,8 @@ static void vk_flip(void)
     VkSurf *s = s_last;
     uint32_t idx = 0;
     int have_image = 0;
+    VkDeviceSize fps_at = 0;
+    int fps_ready = 0;
     VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO };
     VkPipelineStageFlags ws = VK_PIPELINE_STAGE_TRANSFER_BIT |
                               VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -4202,6 +4258,7 @@ static void vk_flip(void)
     }
     barrier_all();
 
+    fps_ready = fps_overlay_prepare(&fps_at);
     VT("flip %u: surface %08X drew %d, acquiring\n", s_frame, s ? s->va : 0, s_drew_any);
     if (!s_headless) {
         VkResult rr = vkAcquireNextImageKHR(s_dev, s_swapchain, UINT64_MAX, s_f->acquired,
@@ -4272,6 +4329,7 @@ static void vk_flip(void)
             vkCmdPipelineBarrier(s_cb, VK_PIPELINE_STAGE_TRANSFER_BIT,
                                  VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1, &b);
         presented:;
+            if (fps_ready) fps_overlay_draw(dst, fps_at);
         }
     }
     VT("flip %u: submit (image %d)\n", s_frame, have_image);
@@ -4298,6 +4356,7 @@ static void vk_flip(void)
         pi.pImageIndices = &idx;
         VT("flip %u: vkQueuePresentKHR\n", s_frame);
         pr = vkQueuePresentKHR(s_queue, &pi);
+        fps_counter_present(&s_fps, hz_now());
         if (nv2a_host_frame_presented)
             nv2a_host_frame_presented(s && s_drew_any ? s->pw : 0, s && s_drew_any ? s->ph : 0);
         if (pr == VK_ERROR_OUT_OF_DATE_KHR || pr == VK_SUBOPTIMAL_KHR) {

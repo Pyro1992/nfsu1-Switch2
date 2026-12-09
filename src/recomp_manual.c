@@ -649,6 +649,7 @@ void sub_000192C0(void)
 
 #ifdef NFSU2_VULKAN
 extern volatile int nv2a_vk_cube_maps;
+extern volatile int nv2a_vk_fps_overlay;
 extern volatile int nv2a_vk_scale_pct;
 extern volatile int nv2a_vk_fxaa;
 extern volatile int nv2a_vk_aniso;
@@ -667,6 +668,7 @@ static int s_scale_saved;               /* nfsu1x_options.txt had scale= */
 static int s_fxaa = 1;                  /* 0 off, 1 on */
 static int s_aniso_idx = 4;             /* into s_aniso_lvl: 16x */
 static int s_square = 1;                /* 0 off, 1 on */
+static int s_fps;                       /* 0 off, 1 on */
 
 typedef struct {
     const char *label;
@@ -696,6 +698,11 @@ static void picture_changed(void)
     nv2a_vk_aniso = s_aniso_lvl[s_aniso_idx];
     nv2a_vk_square = s_square;
 }
+
+static void fps_changed(void)
+{
+    nv2a_vk_fps_overlay = s_fps;
+}
 #endif
 
 static const char *const s_onoff[] = { "Off", "On" };
@@ -710,6 +717,7 @@ static const OptRow s_rows[] = {
     { "Anti-Aliasing:", s_onoff, 2, &s_fxaa, picture_changed },
     { "Anisotropic:", s_aniso_texts, 5, &s_aniso_idx, picture_changed },
     { "Square Pixels:", s_onoff, 2, &s_square, picture_changed },
+    { "FPS Display:", s_onoff, 2, &s_fps, fps_changed },
 #endif
 };
 #define N_ROWS ((int)(sizeof s_rows / sizeof s_rows[0]))
@@ -741,6 +749,8 @@ void nfsu1_options_load(void)
                 s_fxaa = line[5] != '0';
             else if (!strncmp(line, "square=", 7))
                 s_square = line[7] != '0';
+            else if (!strncmp(line, "fps=", 4))
+                s_fps = line[4] != '0';
             else if (!strncmp(line, "aniso=", 6)) {
                 int a = atoi(line + 6);
                 for (i = 0; i < 5; i++)
@@ -775,6 +785,7 @@ void nfsu1_options_load(void)
         }
     }
     picture_changed();
+    fps_changed();
 #endif
     options_log();
 }
@@ -790,7 +801,7 @@ static void options_save(void)
     if (s_scale_saved)
         fprintf(f, "scale=%d\n", s_scale_pct[s_scale_idx]);
 #ifdef NFSU2_VULKAN
-    fprintf(f, "fxaa=%d\naniso=%d\nsquare=%d\n", s_fxaa, s_aniso_lvl[s_aniso_idx], s_square);
+    fprintf(f, "fxaa=%d\naniso=%d\nsquare=%d\nfps=%d\n", s_fxaa, s_aniso_lvl[s_aniso_idx], s_square, s_fps);
 #endif
     fclose(f);
 }
@@ -838,10 +849,10 @@ static void fe_set_text(uint32_t screen, const char *object, const char *text)
 }
 
 static const char *const s_name_obj[] = {
-    "OptionName_3", "OptionName_4", "OptionName_5", "OptionName_6", "OptionName_7",
+    "OptionName_3", "OptionName_4", "OptionName_5", "OptionName_6", "OptionName_7", "OptionName_8",
 };
 static const char *const s_data_obj[] = {
-    "OptionData_3", "OptionData_4", "OptionData_5", "OptionData_6", "OptionData_7",
+    "OptionData_3", "OptionData_4", "OptionData_5", "OptionData_6", "OptionData_7", "OptionData_8",
 };
 
 static void opt_row_text(uint32_t screen, int i)
@@ -910,6 +921,7 @@ static void opt_row_input_1(void) { opt_row_input(1); }
 static void opt_row_input_2(void) { opt_row_input(2); }
 static void opt_row_input_3(void) { opt_row_input(3); }
 static void opt_row_input_4(void) { opt_row_input(4); }
+static void opt_row_input_5(void) { opt_row_input(5); }
 #endif
 
 /* Race render (cdecl, no arguments): cube-face views off for the call. */
@@ -1400,7 +1412,7 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
         static const recomp_func_t row_input[] = {
             opt_row_input_0,
 #ifdef NFSU2_VULKAN
-            opt_row_input_1, opt_row_input_2, opt_row_input_3, opt_row_input_4,
+            opt_row_input_1, opt_row_input_2, opt_row_input_3, opt_row_input_4, opt_row_input_5,
 #endif
         };
         return row_input[xbox_va - ROW_HANDLER_VA];
